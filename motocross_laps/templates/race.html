@@ -1,0 +1,149 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card">
+    <h2>Rennen: {{ race.group_name }} ({{ race.duration_minutes }} Minuten)</h2>
+    <div id="race-controls">
+        <h3 id="timer" style="font-size: 2em; margin: 10px 0;">00:00:00</h3>
+        {% if race.status == 'setup' %}
+            <form action="/start_race/{{ race.id }}" method="POST" style="display:inline;">
+                <button type="submit">Rennen Starten</button>
+            </form>
+        {% elif race.status == 'running' %}
+            <form action="/stop_race/{{ race.id }}" method="POST" style="display:inline;">
+                <button type="submit" class="danger">Rennen Beenden</button>
+            </form>
+        {% else %}
+            <p style="color: red; font-weight: bold;">Rennen beendet.</p>
+        {% endif %}
+    </div>
+</div>
+
+{% if race.status == 'running' %}
+<div class="card" style="background-color: #e9ecef;">
+    <h3>Schnelleingabe (Startnummer)</h3>
+    <input type="text" id="manual_number_input" placeholder="Startnummer tippen und Enter..." autofocus style="font-size: 1.2em; padding: 10px; width: 100%; max-width: 300px;">
+</div>
+
+<div class="card">
+    <h3>Fahrer (Klicken zum Erfassen einer Runde)</h3>
+    <div style="display: flex; flex-wrap: wrap; gap: 15px;" id="driver-grid">
+        {% for driver in drivers %}
+        <div class="driver-card" data-driver-id="{{ driver.id }}" data-driver-num="{{ driver.number }}" data-laps="{{ driver.lap_count | default(0) }}" data-last-lap-time="{{ driver.last_lap_timestamp | default(0) }}" style="background: #007bff; color: white; padding: 20px; border-radius: 8px; cursor: pointer; text-align: center; width: 120px; user-select: none; transition: transform 0.2s;">
+            <div style="font-size: 1.5em; font-weight: bold;">#{{ driver.number }}</div>
+            <div>{{ driver.name }}</div>
+            <div style="font-size: 0.8em; margin-top: 5px;" id="laps-{{ driver.id }}">Runden: {{ driver.lap_count | default(0) }}</div>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+
+<script>
+    const raceId = {{ race.id }};
+    const startTimeStr = "{{ race.start_time }}";
+
+    // Timer Update
+    function updateTimer() {
+        if (!startTimeStr) return;
+        const startTime = new Date(startTimeStr).getTime();
+        const now = new Date().getTime();
+        const diff = now - startTime;
+
+        const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+        const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+        const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+        document.getElementById('timer').innerText =
+            (hours < 10 ? "0" + hours : hours) + ":" +
+            (minutes < 10 ? "0" + minutes : minutes) + ":" +
+            (seconds < 10 ? "0" + seconds : seconds);
+    }
+
+    if (startTimeStr && startTimeStr !== 'None') {
+        setInterval(updateTimer, 1000);
+    }
+
+    // Live-Sortierung basierend auf Runden (Front-End)
+    function sortCards() {
+        const grid = document.getElementById('driver-grid');
+        let cards = Array.from(grid.getElementsByClassName('driver-card'));
+
+        cards.sort((a, b) => {
+            let lapsA = parseInt(a.dataset.laps || 0);
+            let lapsB = parseInt(b.dataset.laps || 0);
+
+            if (lapsB !== lapsA) {
+                return lapsB - lapsA; // Meiste Runden zuerst
+            } else {
+                // Wenn Runden gleich, wer sie zuerst gefahren hat (letzte Rundenzeit)
+                let timeA = parseFloat(a.dataset.lastLapTime || 0);
+                let timeB = parseFloat(b.dataset.lastLapTime || 0);
+                return timeA - timeB;
+            }
+        });
+
+        // Neu anhängen in sortierter Reihenfolge
+        cards.forEach(card => grid.appendChild(card));
+    }
+
+    // Runde erfassen Funktion
+    function logLap(driverId) {
+        const card = document.querySelector(`.driver-card[data-driver-id="${driverId}"]`);
+        if (card && card.classList.contains('cooldown')) return; // Bereits gesperrt
+
+        fetch(`/log_lap/${raceId}/${driverId}`, { method: 'POST' })
+            .then(response => response.json())
+            .then(data => {
+                if(data.success) {
+                    if (card) {
+                        card.classList.add('cooldown');
+                        card.style.backgroundColor = '#6c757d'; // Ausgrauen
+
+                        card.dataset.laps = data.lap_number;
+                        card.dataset.lastLapTime = new Date().getTime(); // timestamp für sortierung bei gleicher Rundenanzahl
+                        document.getElementById(`laps-${driverId}`).innerText = `Runden: ${data.lap_number}`;
+
+                        sortCards();
+
+                        // Entsperren nach 20 Sekunden
+                        setTimeout(() => {
+                            card.classList.remove('cooldown');
+                            card.style.backgroundColor = '#007bff';
+                        }, 20000);
+                    }
+                }
+            });
+    }
+
+    // Klick auf Karte
+    document.querySelectorAll('.driver-card').forEach(card => {
+        card.addEventListener('click', function() {
+            logLap(this.dataset.driverId);
+        });
+    });
+
+    // Schnelleingabe
+    const numberInput = document.getElementById('manual_number_input');
+    if (numberInput) {
+        numberInput.addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                const num = this.value;
+                const escapedNum = num.replace(/"/g, '\\"');
+
+                try {
+                    const card = document.querySelector(`.driver-card[data-driver-num="${escapedNum}"]`);
+                    if (card) {
+                        logLap(card.dataset.driverId);
+                    } else {
+                        alert('Startnummer nicht gefunden!');
+                    }
+                } catch(e) {
+                    alert('Ungültige Startnummer');
+                }
+                this.value = ''; // Feld leeren
+                this.focus();    // Fokus behalten
+            }
+        });
+    }
+</script>
+{% endif %}
+{% endblock %}

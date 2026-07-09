@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card">
+    <h2>Kamera Assistenz (Automatische Nummernerkennung)</h2>
+    <p>Hier kannst du die Kamera des aktuellen Geräts verwenden oder eine externe Kamera-App auf dem Smartphone starten.</p>
+
+    <div style="display: flex; gap: 20px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 300px;">
+            <video id="videoElement" autoplay playsinline style="width: 100%; max-width: 600px; border: 2px solid #ccc; border-radius: 8px;"></video>
+            <br>
+            <button id="startCamBtn" style="margin-top: 10px;">Smartphone/Webcam starten</button>
+            <button id="stopCamBtn" style="margin-top: 10px;" class="danger">Kamera stoppen</button>
+        </div>
+
+        <div style="flex: 1; min-width: 300px;">
+            <h3>Erkannte Nummern</h3>
+            <ul id="detectedNumbers" style="font-size: 1.5em; list-style-type: none; padding: 0;">
+                <li style="color: gray;">Warte auf Erkennung... (Simulation)</li>
+            </ul>
+            <p style="font-size: 0.9em; color: #666;">
+                <i>Hinweis: In dieser Basis-Version simulieren wir die Erkennung. Für eine echte Erkennung von schmutzigen Motocross-Schildern in Echtzeit würde man den Video-Stream an das Backend senden und dort z.B. YOLO (für das Motorrad/Nummernschild) + EasyOCR laufen lassen.</i>
+            </p>
+        </div>
+    </div>
+</div>
+
+<script>
+    const video = document.getElementById('videoElement');
+    const startBtn = document.getElementById('startCamBtn');
+    const stopBtn = document.getElementById('stopCamBtn');
+    let stream = null;
+
+    startBtn.addEventListener('click', () => {
+        if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+            // Bevorzuge die Rückkamera beim Smartphone
+            navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } })
+                .then(function (newStream) {
+                    stream = newStream;
+                    video.srcObject = stream;
+                })
+                .catch(function (err) {
+                    console.log("Something went wrong!", err);
+                    alert("Kamera konnte nicht gestartet werden: " + err);
+                });
+        } else {
+            alert("Kamera-API wird vom Browser nicht unterstützt (ggf. kein HTTPS).");
+        }
+    });
+
+    stopBtn.addEventListener('click', () => {
+        if (stream) {
+            stream.getTracks().forEach(track => track.stop());
+            video.srcObject = null;
+        }
+    });
+</script>
+{% endblock %}

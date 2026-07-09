@@ -1,0 +1,59 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="card">
+    <h2>Fahrer hinzufügen</h2>
+    <form action="/add_driver" method="POST">
+        <input type="text" name="name" placeholder="Name des Fahrers" required>
+        <input type="text" name="number" placeholder="Startnummer" required>
+        <input type="text" name="group_name" placeholder="Gruppe (z.B. MX1, MX2)" required>
+        <button type="submit">Hinzufügen</button>
+    </form>
+</div>
+
+<div class="card">
+    <h2>Fahrerliste</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Startnummer</th>
+                <th>Gruppe</th>
+                <th>Aktion</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for driver in drivers %}
+            <tr>
+                <td>{{ driver.id }}</td>
+                <td>{{ driver.name }}</td>
+                <td>{{ driver.number }}</td>
+                <td>{{ driver.group_name }}</td>
+                <td>
+                    <form action="/delete_driver/{{ driver.id }}" method="POST" style="display:inline;">
+                        <button type="submit" class="danger">Löschen</button>
+                    </form>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+<div class="card">
+    <h2>Rennen vorbereiten</h2>
+    <form action="/setup_race" method="POST">
+        <label for="group_select">Gruppe:</label>
+        <select name="group_name" id="group_select" required>
+            {% for group in groups %}
+                <option value="{{ group }}">{{ group }}</option>
+            {% endfor %}
+        </select>
+
+        <label for="duration">Dauer (Minuten):</label>
+        <input type="number" name="duration_minutes" id="duration" value="15" required>
+
+        <button type="submit">Rennen für diese Gruppe erstellen</button>
+    </form>
+</div>
+{% endblock %}

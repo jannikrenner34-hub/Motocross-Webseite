@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Live-Ticker</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 0; padding: 20px; background-color: #222; color: #fff; }
+        h1 { text-align: center; color: #f8b400; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; font-size: 1.2em; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #444; }
+        th { background-color: #333; color: #f8b400; }
+        tr:nth-child(even) { background-color: #2a2a2a; }
+        tr:hover { background-color: #444; }
+        .pos { font-weight: bold; width: 50px; text-align: center; }
+        #status { text-align: center; font-size: 1.5em; margin-bottom: 20px; }
+    </style>
+</head>
+<body>
+    <h1>Motocross Live-Ticker</h1>
+    <div id="status">Lade Rennen...</div>
+
+    <table>
+        <thead>
+            <tr>
+                <th class="pos">Pos</th>
+                <th>Nummer</th>
+                <th>Fahrer</th>
+                <th>Runden</th>
+            </tr>
+        </thead>
+        <tbody id="ticker-body">
+            <!-- Wird per JS gefüllt -->
+        </tbody>
+    </table>
+
+    <script>
+        function updateTicker() {
+            fetch('/api/ticker_data')
+                .then(response => response.json())
+                .then(data => {
+                    if (!data.race) {
+                        document.getElementById('status').innerText = "Aktuell kein Rennen im Gange.";
+                        document.getElementById('ticker-body').innerHTML = "";
+                        return;
+                    }
+
+                    document.getElementById('status').innerText = `Rennen: ${data.race.group_name} | Status: ${data.race.status === 'running' ? 'LÄUFT' : 'BEENDET'}`;
+
+                    const tbody = document.getElementById('ticker-body');
+                    tbody.innerHTML = ""; // Clear current rows
+
+                    data.drivers.forEach((driver, index) => {
+                        const tr = document.createElement('tr');
+
+                        const tdPos = document.createElement('td');
+                        tdPos.className = 'pos';
+                        tdPos.textContent = index + 1;
+
+                        const tdNumber = document.createElement('td');
+                        tdNumber.style.fontWeight = 'bold';
+                        tdNumber.style.color = '#007bff';
+                        tdNumber.textContent = '#' + driver.number;
+
+                        const tdName = document.createElement('td');
+                        tdName.textContent = driver.name;
+
+                        const tdLaps = document.createElement('td');
+                        tdLaps.textContent = driver.lap_count;
+
+                        tr.appendChild(tdPos);
+                        tr.appendChild(tdNumber);
+                        tr.appendChild(tdName);
+                        tr.appendChild(tdLaps);
+
+                        tbody.appendChild(tr);
+                    });
+                })
+                .catch(err => console.error("Error fetching ticker data:", err));
+        }
+
+        // Alle 3 Sekunden aktualisieren
+        updateTicker();
+        setInterval(updateTicker, 3000);
+    </script>
+</body>
+</html>
